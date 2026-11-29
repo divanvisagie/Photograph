@@ -3426,7 +3426,8 @@ fn show_exif(ui: &mut egui::Ui, meta: &crate::metadata::ImageMetadata) {
             let mut row = |label: &str, value: Option<String>| {
                 if let Some(v) = value {
                     ui.label(egui::RichText::new(label).weak());
-                    ui.label(v);
+                    // Long values (lens names) truncate rather than widen the panel.
+                    ui.add(egui::Label::new(&v).truncate()).on_hover_text(&v);
                     ui.end_row();
                 }
             };

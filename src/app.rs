@@ -27,6 +27,8 @@ use crate::{
 
 const SIDEBAR_WIDTH: f32 = 220.0;
 const TOOLS_WIDTH: f32 = 340.0;
+const TOOLS_MIN_WIDTH: f32 = 280.0;
+const TOOLS_MAX_WIDTH: f32 = 640.0;
 const FILMSTRIP_HEIGHT: f32 = 100.0;
 
 /// Things the header's menus ask for, handled after the header is drawn.
@@ -1184,8 +1186,9 @@ impl eframe::App for PhotographApp {
         // Tools panel only applies while actively editing a photo
         if tools_shown {
             egui::Panel::right("tools")
-                .resizable(false)
-                .exact_size(TOOLS_WIDTH)
+                .resizable(true)
+                .default_size(TOOLS_WIDTH)
+                .size_range(TOOLS_MIN_WIDTH..=TOOLS_MAX_WIDTH)
                 .frame(
                     egui::Frame::side_top_panel(ui.style())
                         .inner_margin(egui::Margin::symmetric(10, 10))
