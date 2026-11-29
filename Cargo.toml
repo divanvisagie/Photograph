@@ -35,6 +35,7 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 wgpu = "30"
 pollster = "1.0"
+zune-heic = "0.5.1"
 
 # GVfs, for browsing and mounting network shares (ADR-0029).
 [target.'cfg(target_os = "linux")'.dependencies]

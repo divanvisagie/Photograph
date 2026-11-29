@@ -8,9 +8,10 @@ use crate::processing::highlights;
 pub const THUMB_SIZE: u32 = 300;
 
 static RAW_EXTS: &[&str] = &["raf", "dng", "nef", "cr2", "cr3", "arw"];
+static HEIF_EXTS: &[&str] = &["heic", "heif"];
 static SUPPORTED_IMAGE_EXTS: &[&str] = &[
     "jpg", "jpeg", "png", "tiff", "tif", "webp", "bmp", "raf", "dng", "nef", "cr2", "cr3", "arw",
-    "heic", "avif",
+    "heic", "heif", "avif",
 ];
 
 fn has_extension(path: &Path, exts: &[&str]) -> bool {
@@ -22,6 +23,34 @@ fn has_extension(path: &Path, exts: &[&str]) -> bool {
 
 pub fn is_raw_image(path: &Path) -> bool {
     has_extension(path, RAW_EXTS)
+}
+
+fn is_heif_image(path: &Path) -> bool {
+    has_extension(path, HEIF_EXTS)
+}
+
+/// Decode a HEIC/HEIF still in pure Rust (the `image` crate can't).
+fn open_heif(path: &Path) -> anyhow::Result<DynamicImage> {
+    use zune_heic::HeifDecoder;
+    use zune_heic::zune_core::bytestream::ZCursor;
+    use zune_heic::zune_core::colorspace::ColorSpace;
+
+    let data = std::fs::read(path)?;
+    let mut decoder = HeifDecoder::new(ZCursor::new(&data));
+    let pixels = decoder.decode().map_err(|e| anyhow::anyhow!("heic decode failed: {e:?}"))?;
+    let (w, h) = (decoder.width().unwrap_or(0) as u32, decoder.height().unwrap_or(0) as u32);
+    let invalid = || anyhow::anyhow!("heic decode produced invalid image");
+    match decoder.colorspace() {
+        Some(ColorSpace::RGBA) => image::RgbaImage::from_raw(w, h, pixels)
+            .map(DynamicImage::ImageRgba8)
+            .ok_or_else(invalid),
+        Some(ColorSpace::Luma) => image::GrayImage::from_raw(w, h, pixels)
+            .map(DynamicImage::ImageLuma8)
+            .ok_or_else(invalid),
+        _ => image::RgbImage::from_raw(w, h, pixels)
+            .map(DynamicImage::ImageRgb8)
+            .ok_or_else(invalid),
+    }
 }
 
 /// Returns `true` if the path has a supported image extension.
@@ -37,6 +66,10 @@ pub fn cache_path(source: &Path, cache_dir: &Path) -> PathBuf {
 
 /// Open an image, falling back to raw decoding for RAW extensions.
 pub fn open_image(path: &Path) -> anyhow::Result<DynamicImage> {
+    if is_heif_image(path) {
+        return open_heif(path);
+    }
+
     // Fast path: try the standard image crate first.
     if let Ok(img) = image::open(path) {
         return Ok(img);
@@ -232,7 +265,24 @@ mod tests {
 
     use image::{DynamicImage, ImageBuffer, Rgba};
 
-    use super::{PreviewSource, is_raw_image, open_image_for_preview_with_hooks};
+    use super::{PreviewSource, is_raw_image, is_supported_image, open_image_for_preview_with_hooks};
+
+    #[test]
+    fn heif_extensions_are_supported_and_not_raw() {
+        for name in ["a.heic", "a.HEIC", "a.heif"] {
+            assert!(is_supported_image(Path::new(name)), "{name}");
+            assert!(!is_raw_image(Path::new(name)), "{name}");
+        }
+    }
+
+    #[test]
+    fn undecodable_heic_is_an_error_not_a_panic() {
+        let dir = std::env::temp_dir().join("photograph-heic-test");
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("bad.heic");
+        std::fs::write(&path, b"not a heic").unwrap();
+        assert!(super::open_image(&path).is_err());
+    }
 
     fn img(px: [u8; 4]) -> DynamicImage {
         DynamicImage::ImageRgba8(ImageBuffer::from_pixel(1, 1, Rgba(px)))
