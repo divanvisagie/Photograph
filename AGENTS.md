@@ -8,8 +8,8 @@ included, is public. Keep private infrastructure (hostnames, internal remotes, m
 
 ## Remotes
 
-`origin` is GitHub (`divanvisagie/Photograph`). Development, releases and CI all happen there, and
-the Makefile's `release` target assumes it.
+Releases and CI happen on GitHub (`divanvisagie/Photograph`). `make release` checks against and
+pushes to it by URL, and pushes to `origin` as well, so `origin` can be GitHub or a mirror.
 
 ## Patina
 
@@ -24,9 +24,10 @@ bump here.
 - `make test`: the tests. Run it before every commit.
 - `make dev`: run with live reload.
 - `make screenshot`: save `target/screenshot-*.png`.
-- `make release`: bump, tag and push a release, then publish the crate; CI builds the `.deb` and
-  `.dmg` (`BUMP=minor|major`, `V=x.y.z`). Run it from `master`, clean and pushed. It makes the
+- `make release`: bump, tag and push a release, then publish the crate; CI builds the `.deb`,
+  AppImage and `.dmg` (`BUMP=minor|major`, `V=x.y.z`). Run it from `master`, clean and pushed. It makes the
   release commit itself, so don't bump the version first. See ADR-0024.
+- `make appimage`: build the AppImage into `target/appimage/`. See ADR-0030.
 - `make dmg` builds the macOS package, and needs `rsvg-convert` (`brew install librsvg`).
 
 ## Conventions

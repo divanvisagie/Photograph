@@ -55,6 +55,18 @@ Older versions and release notes are on [GitHub Releases](https://github.com/div
 `.deb` in Ubuntu's App Center: when any version is already installed it shows a greyed-out
 "Installed" and won't upgrade ([app-center#2190](https://github.com/ubuntu/app-center/issues/2190)).
 
+### Linux (AppImage)
+
+For other x86-64 distributions, the latest AppImage is on the
+[website](https://photograph.divanv.com) and the
+[releases page](https://github.com/divanvisagie/Photograph/releases/latest). Make it executable
+and run it:
+
+```bash
+chmod +x Photograph-<version>-x86_64.AppImage
+./Photograph-<version>-x86_64.AppImage
+```
+
 ### macOS (.dmg)
 
 Download [`Photograph.dmg`](https://github.com/divanvisagie/Photograph/releases/latest/download/Photograph.dmg)
@@ -168,7 +180,8 @@ PHOTOGRAPH_DEBUG_ALLOW_CPU_FALLBACK=1 PHOTOGRAPH_PREVIEW_BACKEND=cpu cargo run -
 
 ## Packaging
 
-The `Makefile` builds a `.deb` on Linux. `make build` builds it (`make build-deb`); `make install`
+The `Makefile` builds a `.deb` on Linux. `make build` builds it (`make build-deb`), and
+`make appimage` builds an AppImage into `target/appimage/`; `make install`
 instead installs the app and its launcher for the current user, like Teleprinter (`PREFIX=~/.local` by
 default, `DESTDIR` to stage it; `make uninstall` removes it). On macOS, `make dmg`
 builds a universal `Photograph.app` in a `.dmg` (`packaging/macos/`, needs
@@ -188,6 +201,7 @@ Common targets:
 make                # list all targets
 make build          # build the .deb
 make build-deb      # build the .deb
+make appimage       # build the AppImage
 make install        # install for the current user (~/.local)
 make uninstall      # remove it
 make dmg            # build the .dmg (macOS only)
@@ -205,17 +219,18 @@ make release NOTES=notes.md  # your notes first, then the generated changelog
 ```
 
 It bumps the version, tags and pushes, opens a draft GitHub release and publishes the crate to
-crates.io. The [release workflow](.github/workflows/release.yml) then builds the `.deb` and the
-`.dmg` on GitHub, attaches them, publishes the release and points the website's download links
+crates.io. The [release workflow](.github/workflows/release.yml) then builds the `.deb`, the
+AppImage and the `.dmg` on GitHub, attaches them, publishes the release and points the website's download links
 at them ([ADR-0024](docs/adr/0024-macos-again-released-by-ci.md)). Pull afterwards: the link
 update is a commit on `master`. It needs the `gh` CLI, logged in.
 
 `make release` first runs `make release-check`, which fails if you're not on `master`, if the
-working tree has uncommitted changes, if `HEAD` isn't the same as `origin/master`, or if the
+working tree has uncommitted changes, if `HEAD` isn't the same as GitHub's `master`, or if the
 version is already tagged.
 
-Each release gets two copies of each package: the versioned one, and an unversioned
-`photograph_amd64.deb` and `Photograph.dmg` at stable "latest" URLs.
+Each release gets two copies of the `.deb` and `.dmg`: the versioned one, and an unversioned
+`photograph_amd64.deb` and `Photograph.dmg` at stable "latest" URLs. The AppImage is attached
+once, versioned.
 
 - **Landing page** (`docs/index.html`): the download buttons and the `wget` line link the
   *versioned* files, so each version downloads under its own name.
@@ -223,7 +238,7 @@ Each release gets two copies of each package: the versioned one, and an unversio
 - **Terminal instructions:** they use the stable URL with `wget -O`, so a re-download overwrites
   the old file instead of being saved beside it.
 
-To build both packages without releasing anything, run the workflow by hand (Actions → Release →
+To build the packages without releasing anything, run the workflow by hand (Actions → Release →
 Run workflow); they're kept as workflow artifacts.
 
 Linux packaging assets live under `packaging/linux/`.

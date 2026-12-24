@@ -36,6 +36,10 @@ APPSDIR := $(PREFIX)/share/applications
 ICONDIR := $(PREFIX)/share/icons/hicolor
 
 RELEASE_BRANCH := master
+# GitHub, where the release workflow runs. A release is checked against and
+# pushed to it by URL, and to origin too, which may be a mirror.
+GITHUB_REPO := divanvisagie/Photograph
+GITHUB_URL := git@github.com:$(GITHUB_REPO).git
 # The version `make release` cuts: V=x.y.z if given (it may be the current,
 # never-tagged version), else the current one bumped by BUMP (patch, minor
 # or major; patch by default).
@@ -49,7 +53,7 @@ NOTES_FLAG := $(if $(NOTES),--notes-file "$(NOTES)")
 
 .DEFAULT_GOAL := help
 
-.PHONY: help dev test screenshot build build-linux build-deb build-unsupported install install-linux install-unsupported uninstall clean clean-deb clean-icons icons icon-runtime release release-check docs dmg build-macos install-macos
+.PHONY: help dev test screenshot build build-linux build-deb appimage build-unsupported install install-linux install-unsupported uninstall clean clean-deb clean-icons icons icon-runtime release release-check docs dmg build-macos install-macos
 
 help: ## Show this help
 	@echo "Usage: make <target>"
@@ -134,6 +138,9 @@ build-deb: ## Build the .deb into target/deb/
 	@echo "Built package: $(DEB_PATH)"
 	@echo "Install with: sudo apt install ./$(DEB_PATH)"
 
+appimage: ## Build target/appimage/Photograph-<version>-<arch>.AppImage
+	scripts/appimage.sh
+
 # The launcher's Exec gets the absolute path, so it works even if $(BINDIR)
 # isn't on the desktop session's PATH.
 install-linux:
@@ -162,7 +169,7 @@ clean-deb: ## Remove built .deb artifacts
 # A release is driven from here and finished by .github/workflows/release.yml
 # (see ADR-0024). This target bumps the version, tags and pushes, opens a
 # draft GitHub release and publishes the crate; the workflow then builds the
-# .deb and .dmg on GitHub, attaches them, publishes the release and points
+# .deb, AppImage and .dmg on GitHub, attaches them, publishes the release and points
 # the website's download links at them.
 #
 #   make release                 # next patch version
@@ -173,8 +180,8 @@ clean-deb: ## Remove built .deb artifacts
 # The crate is checked with a dry run before anything is pushed, and
 # published last: crates.io can't be undone, and if the upload fails the tag
 # and draft are already out, so rerun just `cargo publish`.
-release: ## Bump, tag and push a release, publish the crate; CI builds the .deb/.dmg (BUMP=minor|major, V=x.y.z, NOTES=file.md)
-	git pull --ff-only --quiet origin "$(RELEASE_BRANCH)"
+release: ## Bump, tag and push a release, publish the crate; CI builds the .deb/AppImage/.dmg (BUMP=minor|major, V=x.y.z, NOTES=file.md)
+	git pull --ff-only --quiet "$(GITHUB_URL)" "$(RELEASE_BRANCH)"
 	@$(MAKE) --no-print-directory release-check
 	@if [ "$(NEXT_VERSION)" != "$(VERSION)" ]; then \
 		sed -i '0,/^version = ".*"/s//version = "$(NEXT_VERSION)"/' Cargo.toml && \
@@ -184,16 +191,17 @@ release: ## Bump, tag and push a release, publish the crate; CI builds the .deb/
 	fi
 	cargo publish --dry-run --quiet
 	git tag -a "$(TAG)" -m "$(TAG)"
+	git push --quiet "$(GITHUB_URL)" "$(RELEASE_BRANCH)" "$(TAG)"
 	git push --quiet origin "$(RELEASE_BRANCH)" "$(TAG)"
-	gh release create "$(TAG)" --draft --title "$(TAG)" $(NOTES_FLAG) --generate-notes --verify-tag
+	gh release create "$(TAG)" --repo "$(GITHUB_REPO)" --draft --title "$(TAG)" $(NOTES_FLAG) --generate-notes --verify-tag
 	cargo publish
 	@# publish's verify build shares target/debug and leaves the dev build's
 	@# fingerprint pointing at target/package's sources, so `cargo run` stops
 	@# seeing edits to src/ until this crate's build is cleaned.
 	cargo clean -p $(APP_NAME)
 	@echo "Released $(APP_NAME) $(NEXT_VERSION) to crates.io and pushed $(TAG)."
-	@echo "GitHub is building the .deb and .dmg; the release goes public, and the site's"
-	@echo "downloads move to $(TAG), when they're done. Follow it with: gh run watch"
+	@echo "GitHub is building the .deb, AppImage and .dmg; the release goes public, and the site's"
+	@echo "downloads move to $(TAG), when they're done. Follow it with: gh run watch -R $(GITHUB_REPO)"
 
 release-check: ## Verify a release can be cut (on master, clean, pushed, version valid and not yet tagged)
 	@echo "$(NEXT_VERSION)" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$$' || { echo "can't release '$(NEXT_VERSION)': use V=x.y.z or BUMP=patch|minor|major"; exit 1; }
@@ -202,8 +210,8 @@ release-check: ## Verify a release can be cut (on master, clean, pushed, version
 	@branch="$$(git rev-parse --abbrev-ref HEAD)"; \
 		test "$$branch" = "$(RELEASE_BRANCH)" || { echo "releases are cut from $(RELEASE_BRANCH), but you are on $$branch"; exit 1; }
 	@test -z "$$(git status --porcelain)" || { echo "working tree has uncommitted changes"; exit 1; }
-	@git fetch --quiet --tags origin "$(RELEASE_BRANCH)"
-	@test "$$(git rev-parse HEAD)" = "$$(git rev-parse "origin/$(RELEASE_BRANCH)")" || { echo "HEAD differs from origin/$(RELEASE_BRANCH) — push or pull first"; exit 1; }
+	@git fetch --quiet --tags "$(GITHUB_URL)" "$(RELEASE_BRANCH)"
+	@test "$$(git rev-parse HEAD)" = "$$(git rev-parse FETCH_HEAD)" || { echo "HEAD differs from GitHub's $(RELEASE_BRANCH) — push or pull first"; exit 1; }
 	@! git rev-parse -q --verify "refs/tags/$(TAG)" >/dev/null || { echo "$(TAG) is already tagged — release the next version (the default) or pick another with V=x.y.z"; exit 1; }
 	@echo "Ready to release $(TAG) from $(RELEASE_BRANCH) at $$(git rev-parse --short HEAD)"
 

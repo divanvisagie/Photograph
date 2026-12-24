@@ -67,6 +67,7 @@ mechanics of adding one.
 | [0027](0027-render-top-right-gpu-in-status-bar.md) | Render at the top right, GPU status in a status bar | Accepted |
 | [0028](0028-dark-orange-by-default.md) | Dark Orange by default, dark whatever the desktop's setting | Accepted |
 | [0029](0029-browse-and-mount-network-shares-through-gvfs.md) | Browse and mount network shares through GVfs, as Files does | Accepted |
+| [0030](0030-release-an-appimage.md) | Each release ships an AppImage beside the `.deb` and `.dmg` | Accepted |
 
 ## Decision Relationship
 
@@ -76,6 +77,7 @@ flowchart TD
     P8 --> P11[0011: Restore macOS, Metal backend]
     P11 --> P12[0012: Drop macOS, Linux-only]
     P12 --> P24[0024: macOS again, released by CI]
+    P24 --> AI[0030: Release an AppImage]
     P12 --> A[0003: Vulkan GPU policy]
     A --> B[0004: Debug-only CPU fallback]
     A --> C[0005: Shared preview/export GPU contract]
