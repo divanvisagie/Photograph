@@ -27,7 +27,7 @@ install -Dm644 assets/$APP-icon-128.png "$APPDIR/usr/share/icons/hicolor/128x128
 # appimagetool wants the launcher and icon at the top, and AppRun to start the app.
 cp "$APPDIR/usr/share/applications/$APP.desktop" "$APPDIR/$APP.desktop"
 cp packaging/linux/$APP.svg "$APPDIR/$APP.svg"
-ln -s "$APP.svg" "$APPDIR/.DirIcon"
+cp assets/$APP-icon-128.png "$APPDIR/.DirIcon"
 cat > "$APPDIR/AppRun" <<'EOF'
 #!/bin/sh
 HERE=$(dirname "$(readlink -f "$0")")
